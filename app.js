@@ -1,152 +1,309 @@
-/* Browser controller: no API credentials; real speech where supported. */
+/* Sahaya Vaani V2: real browser speech, explicit opt-in auto listening, optional OCR. */
 'use strict';
-const C=window.Civic;
-const $=id=>document.getElementById(id);
-let lang='te',state=C.makeCase(),recognition=null,listening=false,speaking=false,lastPrompt='',failures=0,sessionId=0;
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const synth=window.speechSynthesis;
-const labels={te:{yes:'అవును',no:'కాదు',mic:'నొక్కి మాట్లాడండి',sample:'నమూనా బిల్లు',listen:'వింటున్నాను…'},hi:{yes:'हाँ',no:'नहीं',mic:'बोलने के लिए दबाएँ',sample:'नमूना बिल',listen:'सुन रहा हूँ…'},en:{yes:'Yes',no:'No',mic:'Tap to speak',sample:'Try sample bill',listen:'Listening…'}};
-function append(role,text){
- const item=document.createElement('div');item.className='bubble '+role;
- const name=document.createElement('small');name.textContent=role==='user'?'Citizen':'Sahaya Vaani';
- item.append(name,document.createTextNode(text));$('messages').append(item);
- $('messages').scrollTop=$('messages').scrollHeight;
+const C = window.Civic, $ = id => document.getElementById(id);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition, synth = window.speechSynthesis;
+const strings = {
+    brand: ['Civic assistant · V2', 'పౌర సేవల సహాయకుడు · V2', 'नागरिक सेवा सहायक · V2'], prototype: ['Prototype', 'నమూనా యాప్', 'प्रोटोटाइप'], sub: ['Speak naturally. No forms required.', 'సహజంగా మాట్లాడండి. ఫారాలు అవసరం లేదు.', 'स्वाभाविक रूप से बोलें। फ़ॉर्म की ज़रूरत नहीं।'], sample: ['Try sample bill', 'నమూనా బిల్లు', 'नमूना बिल'], photo: ['Show bill photo', 'బిల్లు ఫోటో చూపండి', 'बिल की फोटो दिखाएँ'], sampleNotice: ['Fictional demo. Do not submit.', 'ఊహాత్మక నమూనా. సమర్పించవద్దు.', 'काल्पनिक नमूना। जमा न करें।'], photoTitle: ['Bill photo', 'బిల్లు ఫోటో', 'बिल की फोटो'], ocrPrivacy: ['Optional English OCR downloads recognition software. Use a sample or redacted bill.', 'ఆంగ్ల అక్షరాలు చదివే సాఫ్ట్‌వేర్ డౌన్‌లోడ్ అవుతుంది. నమూనా లేదా వ్యక్తిగత వివరాలు దాచిన బిల్లు వాడండి.', 'अंग्रेज़ी OCR सॉफ्टवेयर डाउनलोड होता है। नमूना या निजी विवरण छिपाया हुआ बिल इस्तेमाल करें।'], scan: ['Read photo', 'ఫోటో చదవండి', 'फोटो पढ़ें'], clear: ['Remove photo', 'ఫోటో తొలగించండి', 'फोटो हटाएँ'], conversation: ['Conversation', 'సంభాషణ', 'बातचीत'], fallback: ['Optional assisted input', 'అవసరమైతే టైప్ చేయండి', 'ज़रूरत हो तो लिखें'], type: ['Type the same words you would speak', 'చెప్పాలనుకున్న మాటలు టైప్ చేయండి', 'जो कहना चाहते हैं वह लिखें'], send: ['Send', 'పంపండి', 'भेजें'], fallbackHint: ['Text fallback is not voice input.', 'టైప్ చేయడం మాటల ద్వారా ఇచ్చిన ఇన్‌పుట్ కాదు.', 'लिखना आवाज़ से दिया गया इनपुट नहीं है।'], bill: ['Bill comparison', 'బిల్లుల పోలిక', 'बिल की तुलना'], previous: ['Previous bill', 'గత నెల బిల్లు', 'पिछला बिल'], current: ['Current bill', 'ఈ నెల బిల్లు', 'इस महीने का बिल'], billWarning: ['An increase alone does not prove a billing error.', 'బిల్లు పెరగడం వల్ల తప్పు జరిగిందని నిర్ధారణ కాదు.', 'सिर्फ बिल बढ़ना त्रुटि का प्रमाण नहीं है।'], review: ['Grievance review', 'ఫిర్యాదు పరిశీలన', 'शिकायत की समीक्षा'], reviewHint: ['Confirm or correct by speaking.', 'మాటలతో నిర్ధారించండి లేదా సరిచేయండి.', 'बोलकर पुष्टि या सुधार करें।'], readReview: ['Read summary', 'సారాంశం వినండి', 'सारांश सुनें'], addDetails: ['Add optional citizen details', 'ఐచ్ఛిక వ్యక్తిగత వివరాలు చేర్చండి', 'वैकल्पिक व्यक्तिगत विवरण जोड़ें'], action: ['Action pack', 'తదుపరి చర్యలు', 'आगे की कार्रवाई'], download: ['Download complaint (.txt)', 'ఫిర్యాదు డౌన్‌లోడ్ (.txt)', 'शिकायत डाउनलोड (.txt)'], print: ['Print / Save PDF', 'PDF గా సేవ్ / ముద్రణ', 'प्रिंट / PDF सेव'], copy: ['Copy complaint', 'ఫిర్యాదు కాపీ', 'शिकायत कॉपी'], where: ['Where to submit', 'ఎక్కడ సమర్పించాలి', 'कहाँ जमा करें'], before: ['Before an office visit', 'కార్యాలయానికి వెళ్లే ముందు', 'कार्यालय जाने से पहले'], check1: ['Keep latest and previous bills.', 'గత నెల, ఈ నెల బిల్లులు సిద్ధంగా ఉంచండి.', 'पिछला और वर्तमान बिल रखें।'], check2: ['Confirm service number and contact details.', 'సర్వీస్ నంబర్, సంప్రదింపు వివరాలు నిర్ధారించండి.', 'सेवा संख्या और संपर्क विवरण जाँचें।'], check3: ['Keep meter readings or receipts if available.', 'ఉంటే మీటర్ రీడింగులు, రసీదులు ఉంచండి.', 'मीटर रीडिंग और रसीदें हों तो रखें।'], check4: ['Check official requirements before travelling.', 'వెళ్లే ముందు అధికారిక అవసరాలు తెలుసుకోండి.', 'जाने से पहले आधिकारिक आवश्यकताएँ जाँचें।'], checkHint: ['Preparation checklist only. No submission or resolution claimed.', 'ఇది సిద్ధం కావడానికి సూచన మాత్రమే. ఫిర్యాదు సమర్పించలేదు.', 'यह तैयारी सूची है। शिकायत जमा या हल नहीं हुई है।'], privacy: ['Privacy & limitations', 'గోప్యత మరియు పరిమితులు', 'गोपनीयता और सीमाएँ'], privacyText: ['Electricity billing disputes only. Browser speech services may process audio remotely. The app does not retain case details after refresh. Optional OCR loads external software and runs in your browser. Use redacted or fictional data. Not an official government service.', 'విద్యుత్ బిల్లు సమస్యలు మాత్రమే. బ్రౌజర్ మాటలను బయటి సర్వర్‌లో ప్రాసెస్ చేయవచ్చు. పేజీ రిఫ్రెష్ తర్వాత యాప్ వివరాలు ఉంచదు. ఫోటో చదవడానికి బయటి సాఫ్ట్‌వేర్ లోడ్ అవుతుంది. వ్యక్తిగత వివరాలు దాచిన లేదా నమూనా బిల్లు వాడండి. ఇది ప్రభుత్వ యాప్ కాదు.', 'केवल बिजली बिल विवाद। ब्राउज़र आवाज़ को दूरस्थ सेवा पर संसाधित कर सकता है। रिफ्रेश के बाद ऐप केस विवरण नहीं रखता। OCR बाहरी सॉफ्टवेयर लोड करता है। निजी विवरण छिपाएँ या नमूना इस्तेमाल करें। यह सरकारी सेवा नहीं है।'], reset: ['Start a new case', 'కొత్త సమస్య చెప్పండి', 'नया केस शुरू करें'], footer: ['One voice. Many languages. Equal access.', 'ఒక స్వరం. అనేక భాషలు. సమాన అవకాశం.', 'एक आवाज़। अनेक भाषाएँ। समान पहुँच।'], replay: ['Replay', 'మళ్లీ వినండి', 'फिर सुनें'], stop: ['Stop', 'ఆపండి', 'रोकें'], auto: ['Auto-listen after replies (optional)', 'జవాబు తర్వాత స్వయంగా వినడం (ఐచ్ఛికం)', 'जवाब के बाद स्वतः सुनना (वैकल्पिक)'], mic: ['Tap microphone to speak', 'మైక్ నొక్కి మాట్లాడండి', 'माइक दबाकर बोलें'], listen: ['Listening…', 'వింటున్నాను…', 'सुन रहा हूँ…'], speaking: ['Speaking…', 'మాట్లాడుతున్నాను…', 'बोल रहा हूँ…'], yes: ['Yes', 'అవును', 'हाँ'], no: ['No', 'కాదు', 'नहीं'], skip: ['Skip', 'దాటవేయండి', 'छोड़ें'], home: ['Voice home', 'మాట్లాడండి', 'आवाज़ से शुरू करें'], working: ['Conversation', 'సంభాషణ', 'बातचीत'], ready: ['Prepared · Not submitted', 'సిద్ధం · సమర్పించలేదు', 'तैयार · जमा नहीं'], missing: ['Complete missing personal details before filing.', 'సమర్పించే ముందు మిగిలిన వ్యక్తిగత వివరాలు పూర్తి చేయండి.', 'जमा करने से पहले बाकी निजी विवरण भरें।'], source: ['Citizen-reported amounts; not verified.', 'మీరు చెప్పిన మొత్తాలు; అధికారికంగా నిర్ధారించలేదు.', 'आपकी बताई रकम; सत्यापित नहीं।'], sampleSource: ['Fictional reference bill ₹1,850. Speak both amounts.', 'ఊహాత్మక బిల్లు ₹1,850. రెండు మొత్తాలు చెప్పండి.', 'काल्पनिक बिल ₹1,850। दोनों रकम बोलें।'], change: ['Change', 'తేడా', 'अंतर'], waiting: ['Waiting for both amounts.', 'రెండు మొత్తాలు చెప్పండి.', 'दोनों रकम का इंतज़ार है।'], official: ['Official utility website', 'అధికారిక విద్యుత్ సంస్థ వెబ్‌సైట్', 'आधिकारिक बिजली वेबसाइट'], officialSource: ['Official contact / source', 'అధికారిక సంప్రదింపు', 'आधिकारिक संपर्क'], track: ['Check existing complaint status', 'ఇప్పటికే ఇచ్చిన ఫిర్యాదు స్థితి', 'मौजूदा शिकायत की स्थिति'], route: ['Check your bill and current procedure. Complaint guidance:', 'మీ బిల్లు, ప్రస్తుత విధానం నిర్ధారించండి. ఫిర్యాదు సహాయం:', 'अपना बिल और प्रक्रिया जाँचें। शिकायत मार्गदर्शन:'], retry: ['Retry microphone', 'మైక్ మళ్లీ ప్రయత్నించండి', 'माइक फिर आज़माएँ'], network: ['Speech service unavailable. Check connection or use assisted input.', 'మాటలు గుర్తించే సేవ అందుబాటులో లేదు. ఇంటర్నెట్ తనిఖీ చేయండి.', 'आवाज़ सेवा उपलब्ध नहीं। इंटरनेट जाँचें।'], permission: ['Allow microphone in browser site settings.', 'బ్రౌజర్ సెట్టింగుల్లో మైక్ అనుమతి ఇవ్వండి.', 'ब्राउज़र सेटिंग में माइक अनुमति दें।'], noSpeech: ['I could not hear that. Try again in a quiet place.', 'సరిగ్గా వినిపించలేదు. నిశ్శబ్ద ప్రదేశంలో మళ్లీ చెప్పండి.', 'सुनाई नहीं दिया। शांत जगह पर फिर बोलें।'], unavailable: ['Speech recognition unavailable. Try Chrome or assisted input.', 'మాటలు గుర్తించడం అందుబాటులో లేదు. Chrome లేదా టైపింగ్ ప్రయత్నించండి.', 'आवाज़ पहचान उपलब्ध नहीं। Chrome या लिखकर आज़माएँ।'], noVoice: ['Spoken playback unavailable. Read the response.', 'మాటల జవాబు అందుబాటులో లేదు. జవాబు చదవండి.', 'आवाज़ में जवाब उपलब्ध नहीं। उत्तर पढ़ें।'], copied: ['Complaint copied', 'ఫిర్యాదు కాపీ అయింది', 'शिकायत कॉपी हुई'], copyFail: ['Copy unavailable. Download instead.', 'కాపీ కాలేదు. డౌన్‌లోడ్ చేయండి.', 'कॉपी नहीं हुआ। डाउनलोड करें।'], ocrLoading: ['Reading photo; first use needs internet.', 'ఫోటో చదువుతున్నాను; మొదటిసారి ఇంటర్నెట్ అవసరం.', 'फोटो पढ़ रहे हैं; पहली बार इंटरनेट चाहिए।'], ocrFail: ['Could not read photo. Retake or speak the details.', 'ఫోటో చదవలేకపోయాను. మళ్లీ తీయండి లేదా వివరాలు చెప్పండి.', 'फोटो नहीं पढ़ सके। फिर लें या विवरण बोलें।'], ocrOk: ['Possible extracted values. Check the bill and speak the correct details; nothing has been applied automatically.', 'గుర్తించిన వివరాలు. బిల్లు చూసి సరైన వివరాలు చెప్పండి. స్వయంగా నమోదు చేయలేదు.', 'संभावित विवरण। बिल जाँचकर सही विवरण बोलें; कुछ भी अपने आप नहीं भरा गया।'], service: ['Say your service number digit by digit, or say skip.', 'మీ సర్వీస్ నంబర్ అంకెల వారీగా చెప్పండి లేదా దాటవేయండి అనండి.', 'सेवा संख्या अंक-अंक बोलें या छोड़ें कहें।'], name: ['Say your name, or say skip.', 'మీ పేరు చెప్పండి లేదా దాటవేయండి అనండి.', 'अपना नाम बोलें या छोड़ें कहें।'], contact: ['Say your contact number digit by digit, or say skip.', 'మీ ఫోన్ నంబర్ అంకెల వారీగా చెప్పండి లేదా దాటవేయండి అనండి.', 'संपर्क संख्या अंक-अंक बोलें या छोड़ें कहें।'], consent: ['Only enter personal details if you want them in the downloaded letter.', 'డౌన్‌లోడ్ చేసే ఫిర్యాదులో కావాలంటే మాత్రమే వ్యక్తిగత వివరాలు చెప్పండి.', 'डाउनलोड पत्र में चाहिए तभी व्यक्तिगत विवरण बोलें।']
+};
+let lang = 'te', state = C.makeCase(), recognition = null, listening = false, speaking = false, lastPrompt = '', failures = 0, session = 0, audioId = 0, timer = null, photo = null, photoURL = null, photoId = 0, ocrPromise = null;
+const t = k => strings[k]?.[lang === 'te' ? 1 : lang === 'hi' ? 2 : 0] || k;
+function status(text) { $('status').textContent = text; }
+function append(role, text) { const item = document.createElement('div'), name = document.createElement('small'); item.className = 'bubble ' + role; name.textContent = role === 'user' ? (lang === 'te' ? 'పౌరుడు' : lang === 'hi' ? 'नागरिक' : 'Citizen') : 'Sahaya Vaani'; item.append(name, document.createTextNode(text)); $('messages').append(item); $('messages').scrollTop = $('messages').scrollHeight; }
+function scrollPanel(id) { requestAnimationFrame(() => $(id).scrollIntoView({ block: 'start', behavior: 'auto' })); }
+function stopAudio() { audioId++; clearTimeout(timer); if (synth)
+    synth.cancel(); speaking = false; $('mic').classList.remove('speaking'); }
+function endMic() { listening = false; recognition = null; $('mic').classList.remove('listening'); }
+function abortMic() { session++; if (recognition)
+    try {
+        recognition.abort();
+    }
+    catch (e) { } endMic(); }
+function stopAll() { stopAudio(); abortMic(); $('auto').checked = false; status(t('mic')); }
+function speak(text, allowAuto = true) {
+    stopAudio();
+    const id = audioId;
+    if (!synth || !window.SpeechSynthesisUtterance) {
+        status(t('noVoice'));
+        return;
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = C.locales[lang];
+    u.rate = .88;
+    const voice = synth.getVoices().find(v => v.lang.toLowerCase().startsWith(lang));
+    if (voice)
+        u.voice = voice;
+    speaking = true;
+    $('mic').classList.add('speaking');
+    status(t('speaking'));
+    u.onend = () => { if (id !== audioId)
+        return; speaking = false; $('mic').classList.remove('speaking'); status(t('mic')); if (allowAuto && $('auto').checked && state.stage !== 'done' && failures < 2 && !document.hidden)
+        timer = setTimeout(() => { if (id === audioId && $('auto').checked && !document.hidden && !listening)
+            startListening(); }, 350); };
+    u.onerror = () => { if (id !== audioId)
+        return; speaking = false; $('mic').classList.remove('speaking'); $('auto').checked = false; status(t('noVoice')); };
+    try {
+        synth.speak(u);
+    }
+    catch (e) {
+        u.onerror();
+    }
 }
-function status(text){$('status').textContent=text;}
-function speak(text){
- if(!synth){status('Spoken playback unavailable. Read the response.');return;}
- synth.cancel();
- const utterance=new SpeechSynthesisUtterance(text);utterance.lang=C.locales[lang];utterance.rate=.88;
- const voice=synth.getVoices().find(v=>v.lang.toLowerCase().startsWith(lang));
- if(voice)utterance.voice=voice;
- else if(lang!=='en'){status('No matching speech voice found. Read the response or install the language voice.');return;}
- speaking=true;status('Speaking…');
- utterance.onend=()=>{speaking=false;status(labels[lang].mic);};
- utterance.onerror=()=>{speaking=false;status('Playback unavailable. You can read the response.');};
- synth.speak(utterance);
+function correctionHint() { return lang === 'te' ? 'బిల్లు తేడా మాత్రమే తప్పును నిర్ధారించదు. మీటర్ రీడింగ్, వినియోగం లేదా బకాయిలు పరిశీలించాలి.' : lang === 'hi' ? 'बिल का अंतर त्रुटि साबित नहीं करता। खपत, मीटर रीडिंग या बकाया जाँचें।' : 'A bill difference alone does not prove an error. Check consumption, readings and arrears.'; }
+function reviewSummary() { return C.summary(state, lang) + ' ' + (lang === 'te' ? 'బిల్లును పరిశీలించి, తప్పులు ఉంటే సరిచేయమని కోరుతున్నాం.' : lang === 'hi' ? 'बिल की जाँच और प्रमाणित त्रुटि सुधारने का अनुरोध है।' : 'The complaint requests verification and correction of any confirmed error.') + (state.service || state.name || state.contact ? ' ' + [state.service, state.name, state.contact].filter(Boolean).join(', ') : ''); }
+function question(key, extra = '') {
+    let text = (extra ? extra + ' ' : '') + (C.messages[lang][key] || t(key));
+    lastPrompt = text;
+    $('prompt').textContent = text;
+    append('assistant', text);
+    speak(text);
 }
-function question(key,extra=''){
- const text=(extra?extra+' ':'')+C.messages[lang][key];
- lastPrompt=text;$('prompt').textContent=text;append('assistant',text);speak(text);
+function process(text, source) {
+    if (!text.trim())
+        return;
+    stopAudio();
+    if (listening)
+        abortMic();
+    append('user', text + (source === 'text' ? ' [' + t('fallback') + ']' : ''));
+    const result = C.receive(state, text);
+    failures = result.failed ? failures + 1 : 0;
+    render();
+    if (result.key === 'confirm')
+        question('confirm', C.summary(state, lang) + ' ' + correctionHint());
+    else if (result.key === 'review') {
+        question('review', reviewSummary());
+        scrollPanel('review');
+    }
+    else if (result.key === 'done') {
+        question('done', state.sample ? t('sampleNotice') : '');
+        scrollPanel('action');
+    }
+    else if (result.key === 'service')
+        question('service', t('consent'));
+    else
+        question(result.key);
+    if (!['review', 'done'].includes(result.key))
+        scrollPanel('conversation');
+    if (failures >= 2) {
+        $('auto').checked = false;
+        $('fallback').open = true;
+        addChoices(true);
+    }
 }
-function correctionHint(){
- return lang==='te'?'బిల్లు పెరిగింది. ఇది తప్పు అని ఇంకా నిర్ధారణ కాలేదు. మీటర్ రీడింగ్, వినియోగం లేదా బకాయిలు పరిశీలించాలి.':lang==='hi'?'बिल बढ़ा है। अभी त्रुटि प्रमाणित नहीं है। खपत, मीटर रीडिंग या बकाया की जाँच करें।':'The bill increased, but an error is not established. Consumption, readings or arrears may explain it.';
+function addChoices(force = false) {
+    $('choices').replaceChildren();
+    let items = [];
+    if (['confirm', 'prepare', 'review'].includes(state.stage))
+        items.push([t('yes'), t('yes')], [t('no'), t('no')]);
+    if (['service', 'name', 'contact'].includes(state.stage))
+        items.push([t('skip'), t('skip')]);
+    if (force)
+        items.push([t('retry'), null]);
+    for (const [label, value] of items) {
+        const b = document.createElement('button');
+        b.textContent = label;
+        b.onclick = () => value === null ? startListening() : process(value, 'tap');
+        $('choices').append(b);
+    }
 }
-function reviewSummary(){
- const ask=lang==='te'?'మీటర్ రీడింగ్ మరియు బిల్లు పరిశీలించి, తప్పులు ఉంటే సరిచేయమని అభ్యర్థిస్తున్నాం.':lang==='hi'?'मीटर रीडिंग और बिल की जाँच तथा प्रमाणित त्रुटि को सुधारने का अनुरोध है।':'The complaint requests inspection of the meter reading and charges, and correction if an error is confirmed.';
- return C.summary(state,lang)+' '+ask;
+function render() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i]').forEach(el => el.textContent = t(el.dataset.i));
+    $('mic').setAttribute('aria-label', t('mic'));
+    $('sampleNotice').hidden = !state.sample;
+    const active = state.stage !== 'home', review = ['review', 'done'].includes(state.stage), done = state.stage === 'done';
+    $('heading').textContent = active ? (done ? t('action') : review ? t('review') : t('working')) : C.messages[lang].welcome;
+    $('stage').textContent = done ? '04 / 04 · ' + t('action') : review ? '03 / 04 · ' + t('review') : active ? '02 / 04 · ' + t('working') : '01 / 04 · ' + t('home');
+    $('bill').hidden = !active;
+    $('previous').textContent = C.money(state.previous);
+    $('current').textContent = C.money(state.current);
+    $('billSource').textContent = t(state.sample ? 'sampleSource' : 'source');
+    $('billMeta').textContent = [state.place, state.provider].filter(Boolean).join(' · ');
+    $('difference').textContent = state.previous !== null && state.current !== null ? t('change') + ': ' + C.money(state.current - state.previous) : t('waiting');
+    $('review').hidden = !review;
+    $('action').hidden = !done;
+    $('addDetails').hidden = state.sample || done;
+    if (review) {
+        const g = C.grievance(state);
+        $('grievance').textContent = g.en + '\n\n' + (lang === 'hi' ? g.hi : g.te);
+    }
+    if (done)
+        renderAction();
+    addChoices();
 }
-function process(text,source){
- if(!text.trim())return;
- append('user',text+(source==='text'?' [text fallback]':''));
- const result=C.receive(state,text);
- failures=result.failed?failures+1:0;
- render();
- if(result.key==='confirm')question('confirm',C.summary(state,lang)+' '+correctionHint());
- else if(result.key==='review')question('review',reviewSummary());
- else if(result.key==='done')question('done',state.sample?(lang==='en'?'This is a fictional sample.':lang==='te'?'ఇది నమూనా మాత్రమే.':'यह केवल नमूना है।'):'');
- else question(result.key);
- if(failures>=2){$('fallback').open=true;addChoices(true);}
+function renderAction() {
+    $('caseStatus').textContent = state.sample ? t('sampleNotice') : t('ready');
+    $('missingNotice').textContent = !state.sample && (!state.service || !state.name || !state.contact) ? t('missing') : '';
+    const route = Object.hasOwn(C.routes, state.provider) ? C.routes[state.provider] : null;
+    $('links').replaceChildren();
+    if (route) {
+        $('route').textContent = state.provider + ' · ' + t('route') + ' ' + route.phone + '.';
+        for (const [key, url] of [['official', route.url], ['officialSource', route.source], ['track', route.status]]) {
+            if (!url)
+                continue;
+            const p = document.createElement('p'), a = document.createElement('a');
+            a.href = url;
+            a.textContent = t(key);
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            p.append(a);
+            $('links').append(p);
+        }
+    }
+    else
+        $('route').textContent = C.messages[lang].unknown;
 }
-function addChoices(force=false){
- $('choices').replaceChildren();
- const list=[];
- if(['confirm','prepare','review'].includes(state.stage)||force){list.push([labels[lang].yes,labels[lang].yes],[labels[lang].no,labels[lang].no]);}
- if(force){list.push(['Retry microphone',null]);}
- for(const [label,value] of list){
-  const b=document.createElement('button');b.textContent=label;
-  b.onclick=()=>value===null?startListening():process(value,'tap');$('choices').append(b);
- }
+function recover(error) {
+    endMic();
+    failures++;
+    $('auto').checked = false;
+    const key = error === 'not-allowed' || error === 'service-not-allowed' ? 'permission' : error === 'network' ? 'network' : error === 'no-speech' ? 'noSpeech' : 'unavailable';
+    const msg = t(key);
+    status(msg);
+    if (error === 'no-speech') {
+        append('assistant', msg);
+        speak(msg, false);
+    }
+    if (failures >= 2 || key === 'permission' || key === 'unavailable') {
+        $('fallback').open = true;
+        addChoices(true);
+    }
 }
-function render(){
- document.documentElement.lang=lang;
- $('heading').textContent=C.messages[lang].welcome;
- $('mic').setAttribute('aria-label',labels[lang].mic);
- $('sample').textContent=labels[lang].sample;
- $('sampleNotice').hidden=!state.sample;
- const active=state.stage!=='home';
- const review=['review','done'].includes(state.stage);
- const done=state.stage==='done';
- $('stage').textContent=done?'04 / 04 · Action pack':review?'03 / 04 · Review':active?'02 / 04 · Conversation':'01 / 04 · Voice home';
- $('bill').hidden=!active;
- $('previous').textContent=C.money(state.previous);
- $('current').textContent=C.money(state.current);
- $('billSource').textContent=state.sample?'Fictional reference bill: ₹1,850. Enter amounts by speaking.':'Amounts reported by citizen; not verified against official records.';
- $('billMeta').textContent=[state.place,state.provider].filter(Boolean).join(' · ');
- $('difference').textContent=state.previous!==null&&state.current!==null?'Change: '+C.money(state.current-state.previous):'Waiting for both amounts.';
- $('review').hidden=!review;
- $('action').hidden=!done;
- if(review){const g=C.grievance(state);$('grievance').textContent=g.en+'\n\n'+(lang==='hi'?g.hi:g.te);}
- if(done)renderAction();
- addChoices();
+function startListening() {
+    if (!SR) {
+        recover('unsupported');
+        return;
+    }
+    if (listening) {
+        try {
+            recognition.stop();
+        }
+        catch (e) { }
+        return;
+    }
+    stopAudio();
+    const id = ++session, rec = new SR();
+    recognition = rec;
+    listening = true;
+    rec.lang = C.locales[lang];
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    let finalText = '', error = false;
+    rec.onstart = () => { if (id !== session)
+        return; $('mic').classList.add('listening'); status(t('listen')); };
+    rec.onresult = e => { if (id !== session)
+        return; let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal)
+            finalText += e.results[i][0].transcript + ' ';
+        else
+            interim += e.results[i][0].transcript;
+    } status(finalText + interim || t('listen')); };
+    rec.onerror = e => { if (id !== session)
+        return; error = true; recover(e.error); };
+    rec.onend = () => { if (id !== session)
+        return; endMic(); if (error)
+        return; if (finalText.trim())
+        process(finalText.trim(), 'voice');
+    else
+        recover('no-speech'); };
+    try {
+        rec.start();
+    }
+    catch (e) {
+        recover(e.name);
+    }
 }
-function renderAction(){
- $('caseStatus').textContent=state.sample?'Fictional demo · Do not submit':'Prepared · Not submitted';
- const route=C.routes[state.provider];
- $('links').replaceChildren();
- if(route){
-  $('route').textContent=(state.sample?'Example official channel: ':'Confirmed utility name supplied by citizen: ')+route.name+'. Check your bill, confirm the current procedure, and contact '+route.phone+' for complaint guidance.';
-  for(const [label,url] of [['Official utility website',route.url],['Official source',route.source],['Check existing complaint status',route.status]]){
-   if(!url)continue;
-   const p=document.createElement('p'),a=document.createElement('a');a.href=url;a.textContent=label;a.target='_blank';a.rel='noopener noreferrer';p.append(a);$('links').append(p);
-  }
- }else $('route').textContent=C.messages[lang].unknown;
+function reset(sample = false) { stopAll(); clearPhoto(); state = C.makeCase(sample); failures = 0; $('messages').replaceChildren(); $('fallback').open = false; $('utterance').value = ''; render(); question(sample ? 'sample' : 'welcome'); if (sample)
+    scrollPanel('conversation');
+else
+    window.scrollTo(0, 0); }
+function exportText() { const g = C.grievance(state); return g.en + '\n\n' + (lang === 'hi' ? g.hi : g.te); }
+function download() { const url = URL.createObjectURL(new Blob([exportText()], { type: 'text/plain;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = state.sample ? 'sample-grievance.txt' : 'electricity-grievance.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+function printLetter() { const g = C.grievance(state), area = $('printArea'); area.replaceChildren(); for (const [code, body] of [['en', g.en], [lang === 'hi' ? 'hi' : 'te', lang === 'hi' ? g.hi : g.te]]) {
+    const page = document.createElement('section'), h = document.createElement('h1'), content = document.createElement('div');
+    page.className = 'printLetter';
+    page.lang = code;
+    h.className = 'printTitle';
+    h.textContent = code === 'te' ? 'విద్యుత్ బిల్లు ఫిర్యాదు' : code === 'hi' ? 'बिजली बिल शिकायत' : 'Electricity Billing Grievance';
+    content.textContent = body;
+    page.append(h, content);
+    area.append(page);
+} window.print(); }
+function clearPhoto() { photoId++; photo = null; if (photoURL)
+    URL.revokeObjectURL(photoURL); photoURL = null; $('photoInput').value = ''; $('photoPreview').removeAttribute('src'); $('photoPreview').hidden = true; $('photoPanel').hidden = true; $('ocrResult').hidden = true; $('ocrResult').textContent = ''; $('ocrCandidates').textContent = ''; $('ocrStatus').textContent = ''; $('scan').disabled = false; }
+function loadOCR() { if (window.Tesseract)
+    return Promise.resolve(); if (!ocrPromise)
+    ocrPromise = new Promise((resolve, reject) => { const script = document.createElement('script'); script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; const timeout = setTimeout(() => { script.remove(); ocrPromise = null; reject(Error('timeout')); }, 20000); script.onload = () => { clearTimeout(timeout); resolve(); }; script.onerror = () => { clearTimeout(timeout); ocrPromise = null; reject(Error('load')); }; document.head.append(script); }); return ocrPromise; }
+async function scanPhoto() { if (!photo)
+    return; stopAll(); const id = ++photoId, file = photo; $('scan').disabled = true; $('ocrStatus').textContent = t('ocrLoading'); let worker = null; try {
+    await loadOCR();
+    if (id !== photoId)
+        return;
+    worker = await Tesseract.createWorker('eng', 1, { logger: m => { if (id === photoId && m.status === 'recognizing text')
+            $('ocrStatus').textContent = t('ocrLoading') + ' ' + Math.round(m.progress * 100) + '%'; } });
+    if (id !== photoId)
+        return;
+    const result = await worker.recognize(file);
+    if (id !== photoId)
+        return;
+    const raw = result.data.text;
+    if (!raw.trim())
+        throw Error('empty');
+    const fields = C.extractBill(raw);
+    $('ocrResult').textContent = raw;
+    $('ocrResult').hidden = false;
+    $('ocrCandidates').textContent = [fields.provider, fields.current !== null ? t('current') + ': ' + C.money(fields.current) : '', fields.service ? t('service') + ' ' + fields.service : ''].filter(Boolean).join(' · ');
+    $('ocrStatus').textContent = t('ocrOk');
+    speak(t('ocrOk'), false);
 }
-function stopAudio(){if(synth)synth.cancel();speaking=false;status(labels[lang].mic);}
-function endMic(){listening=false;$('mic').classList.remove('listening');}
-function recover(error){
- endMic();failures++;
- const info={ 'not-allowed':'Microphone permission denied. Allow microphone access in Chrome site settings.', 'audio-capture':'No microphone was detected.',network:'Speech service unavailable. Check your internet connection and retry.', 'no-speech':'No speech detected. Try again in a quieter place.', 'service-not-allowed':'This browser does not allow speech recognition.'};
- status(info[error]||'Speech recognition could not finish. Retry.');
- if(failures>=2){$('fallback').open=true;addChoices(true);}
- if(error==='no-speech'){append('assistant',C.messages[lang].retry);speak(C.messages[lang].retry);}
+catch (e) {
+    if (id === photoId) {
+        $('ocrStatus').textContent = t('ocrFail');
+        speak(t('ocrFail'), false);
+    }
 }
-function startListening(){
- if(!SR){status('Speech recognition unavailable in this browser. Try Chrome or use assisted input.');$('fallback').open=true;return;}
- if(listening){recognition.stop();return;}
- stopAudio();
- const id=++sessionId;const rec=new SR();recognition=rec;
- rec.lang=C.locales[lang];rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=1;
- let finalText='',gotError=false;
- rec.onstart=()=>{if(id!==sessionId)return;listening=true;$('mic').classList.add('listening');status(labels[lang].listen);};
- rec.onresult=e=>{
-  if(id!==sessionId)return;
-  let interim='';
-  for(let i=e.resultIndex;i<e.results.length;i++){
-   if(e.results[i].isFinal)finalText+=e.results[i][0].transcript+' ';
-   else interim+=e.results[i][0].transcript;
-  }
-  status(finalText+interim||labels[lang].listen);
- };
- rec.onerror=e=>{if(id!==sessionId)return;gotError=true;recover(e.error);};
- rec.onend=()=>{
-  if(id!==sessionId)return;endMic();
-  if(finalText.trim()){status('Speech recognised');process(finalText.trim(),'voice');}
-  else if(!gotError)recover('no-speech');
- };
- try{rec.start();}catch(e){recover(e.name);}
+finally {
+    if (worker)
+        try {
+            await worker.terminate();
+        }
+        catch (e) { }
+    if (id === photoId)
+        $('scan').disabled = false;
+} }
+$('photoButton').onclick = () => { stopAll(); $('photoInput').click(); };
+$('photoInput').onchange = e => { const f = e.target.files?.[0]; if (!f)
+    return; clearPhoto(); photo = f; photoURL = URL.createObjectURL(f); $('photoPreview').src = photoURL; $('photoPreview').hidden = false; $('photoPanel').hidden = false; scrollPanel('photoPanel'); };
+$('scan').onclick = scanPhoto;
+$('clearPhoto').onclick = clearPhoto;
+$('mic').onclick = startListening;
+$('replay').onclick = () => { abortMic(); speak(lastPrompt || C.messages[lang].welcome); };
+$('stop').onclick = stopAll;
+$('auto').onchange = () => { if (!$('auto').checked)
+    clearTimeout(timer);
+else if (!speaking && !listening && state.stage !== 'done')
+    startListening(); };
+$('sample').onclick = () => reset(true);
+$('reset').onclick = () => reset(false);
+$('language').onchange = e => { stopAll(); lang = e.target.value; render(); const k = state.stage === 'home' ? 'welcome' : state.stage; question(k, k === 'confirm' ? C.summary(state, lang) : k === 'review' ? reviewSummary() : ''); };
+$('textForm').onsubmit = e => { e.preventDefault(); const text = $('utterance').value; $('utterance').value = ''; process(text, 'text'); };
+$('readReview').onclick = () => speak(reviewSummary(), false);
+$('addDetails').onclick = () => process('add details', 'tap');
+$('download').onclick = download;
+$('print').onclick = printLetter;
+$('copy').onclick = async () => { try {
+    await navigator.clipboard.writeText(exportText());
+    status(t('copied'));
 }
-function reset(sample=false){
- sessionId++;if(recognition)try{recognition.abort();}catch(e){}
- endMic();stopAudio();state=C.makeCase(sample);failures=0;
- $('messages').replaceChildren();$('fallback').open=false;$('utterance').value='';render();
- question(sample?'sample':'welcome');
-}
-function exportText(){const g=C.grievance(state);return g.en+'\n\n'+(lang==='hi'?g.hi:g.te);}
-function download(){
- const url=URL.createObjectURL(new Blob([exportText()],{type:'text/plain;charset=utf-8'}));
- const a=document.createElement('a');a.href=url;a.download=state.sample?'sample-grievance.txt':'electricity-grievance.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-$('mic').onclick=startListening;
-$('replay').onclick=()=>speak(lastPrompt||C.messages[lang].welcome);
-$('stop').onclick=()=>{stopAudio();if(listening)recognition.stop();};
-$('sample').onclick=()=>reset(true);
-$('reset').onclick=()=>reset(false);
-$('language').onchange=e=>{lang=e.target.value;sessionId++;if(recognition)try{recognition.abort();}catch(err){}endMic();stopAudio();render();const k=state.stage==='home'?'welcome':state.stage;question(k,k==='confirm'?C.summary(state,lang):k==='review'?reviewSummary():'');};
-$('textForm').onsubmit=e=>{e.preventDefault();const text=$('utterance').value;$('utterance').value='';process(text,'text');};
-$('readReview').onclick=()=>speak(reviewSummary());
-$('download').onclick=download;
-$('print').onclick=()=>window.print();
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(exportText());status('Complaint copied');}catch(e){status('Copy unavailable. Use Download instead.');}};
-render();lastPrompt=C.messages[lang].welcome;$('prompt').textContent=lastPrompt;append('assistant',lastPrompt);
-if(!SR){status('Microphone recognition unsupported in this browser. Try Chrome.');$('fallback').open=true;}else status(labels[lang].mic);
+catch (e) {
+    status(t('copyFail'));
+} };
+document.addEventListener('visibilitychange', () => { if (document.hidden)
+    stopAll(); });
+render();
+lastPrompt = C.messages[lang].welcome;
+$('prompt').textContent = lastPrompt;
+append('assistant', lastPrompt);
+status(t(SR ? 'mic' : 'unavailable'));
+if (!SR)
+    $('fallback').open = true;
