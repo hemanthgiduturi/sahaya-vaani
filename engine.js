@@ -9,11 +9,11 @@ const messages={
 const locales={te:'te-IN',hi:'hi-IN',en:'en-IN'};
 const YES=/(^|\b)(yes|confirm|correct|okay|ok|haan|han)(\b|$)|అవును|సరే|కరెక్ట్|నిర్ధారించు|हाँ|हां|सही|ठीक/u;
 const NO=/(^|\b)(no|cancel)(\b|$)|కాదు|వద్దు|नहीं|नही|रद्द/u;
-const LAST=/last|previous|గత|పోయిన|పోయిన నెల|पिछले|पिछला/u;
-const CURRENT=/this|current|ఈ నెల|ఇప్పుడు|इस महीने|इस माह|अभी/u;
+const LAST=/last|previous|గత|పోయిన|మునుపటి|లాస్ట్|లాస్టు|ప్రీవియస్|पिछले|पिछला|लास्ट|प्रीवियस/u;
+const CURRENT=/this|current|ఈ\s*నెల|ఇప్పుడు|దిస్\s*(?:మంత్|మంథ్)|దిస్మంత్|इस\s*महीने|इस\s*माह|अभी|दिस\s*मंथ/u;
 const NEG=/not| కాదు|కాదు|नहीं|नही|नहीँ/u;
 function normalize(s){
- return String(s||'').normalize('NFKC').toLowerCase().replace(/[౦-౯०-९]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=0x0c66?0x0c66:0x0966))).replace(/(\d),(?=\d)/g,'$1');
+ return String(s||'').normalize('NFKC').toLowerCase().replace(/[\u200b-\u200d\ufeff]/g,'').replace(/[౦-౯०-९]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=0x0c66?0x0c66:0x0966))).replace(/(\d),(?=\d)/g,'$1');
 }
 const small={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
 function englishNumber(phrase){
