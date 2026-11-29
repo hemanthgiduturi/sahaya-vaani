@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#135c49">
+<title>Sahaya Vaani | Voice-first civic assistance</title>
+<link rel="stylesheet" href="styles.css">
+<script defer src="engine.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true">◎</span><div><strong>Sahaya Vaani</strong><small>సహాయ వాణి · Civic assistant</small></div></div><select id="language" aria-label="Spoken language"><option value="te">తెలుగు</option><option value="hi">हिन्दी</option><option value="en">English</option></select></header>
+<main>
+<div class="eyebrow">BUILD FOR BHARAT · WORKING PROTOTYPE</div>
+<section class="hero" aria-labelledby="heading">
+<p class="tag" id="stage">01 / 04 · Voice home</p>
+<h1 id="heading">మీకు ఏ సహాయం కావాలి?</h1>
+<p id="subheading">Speak naturally. No forms required.</p>
+<div class="voice-area"><button id="mic" class="mic" aria-label="Tap to speak"><svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="18" y="4" width="12" height="25" rx="6"/><path d="M12 21v3a12 12 0 0 0 24 0v-3M24 36v8m-8 0h16"/></svg></button></div>
+<p id="status" role="status" aria-live="polite">Tap to speak</p>
+<div class="controls"><button id="replay">Listen again</button><button id="stop">Stop audio</button><button id="sample">Try sample bill</button></div>
+<p id="sampleNotice" class="notice" hidden>DEMO CASE · Fictional APEPDCL bill. Do not submit.</p>
+</section>
+<section class="panel" id="conversation" aria-labelledby="conversationTitle"><h2 id="conversationTitle">Conversation</h2><p class="hint" id="prompt" aria-live="polite"></p><div id="messages" role="log" aria-live="polite"></div><div id="choices" class="controls"></div><details id="fallback"><summary>Optional text / assisted input</summary><form id="textForm"><label for="utterance">Type the same words you would speak</label><div class="inputrow"><input id="utterance" autocomplete="off"><button type="submit">Send</button></div></form><small>Text is an accessibility fallback, not a voice simulation.</small></details></section>
+<section id="bill" class="panel" hidden><h2>Bill comparison</h2><p id="billSource" class="hint"></p><div class="figures"><div><small>Previous bill</small><strong id="previous">—</strong></div><div><small>Current bill</small><strong id="current">—</strong></div></div><div id="difference" class="notice"></div><p id="billMeta" class="hint"></p><p class="hint">An increase alone does not prove a billing error.</p></section>
+<section id="review" class="panel" hidden><h2>Grievance review</h2><p class="hint">Use the microphone to confirm or correct the details.</p><div id="grievance" class="letter"></div><button id="readReview">Read summary aloud</button></section>
+<section id="action" class="panel" hidden><h2>Action pack</h2><p class="notice" id="caseStatus">Prepared · Not submitted</p><div class="controls"><button id="download" class="primary">Download complaint (.txt)</button><button id="print">Print / Save PDF</button><button id="copy">Copy complaint</button></div><h3>Where to submit</h3><p id="route"></p><div id="links"></div><h3>Before an office visit</h3><ul><li>Keep your latest and previous bill available.</li><li>Confirm your consumer/service number and contact details.</li><li>Keep any meter readings or payment receipts you wish to provide.</li><li>Check the utility's current requirements before travelling.</li></ul><p class="hint">This is a preparation checklist, not a verified mandatory-document list. No submission or resolution is claimed.</p></section>
+<aside class="panel note"><h2>Privacy & limitations</h2><p>Only electricity billing disputes are implemented in this version. Browser speech services may process audio remotely. Use the fictional sample for public demonstrations. No audio, case details or documents are stored by this app after closing or refreshing the page. This is not an official government service.</p><button id="reset">Start a new case</button></aside>
+</main><footer>One voice. Many languages. Equal access.</footer>
+</body></html>
