@@ -65,3 +65,31 @@ const combined = C.makeCase();
 C.receive(combined, 'Electricity bill last month 450 this month 1800');
 assert.equal(combined.stage, 'place');
 console.log('V2 regression checks passed.');
+
+// V3: retain the electricity engine and exercise all additional workflows.
+const V = require('./services.js');
+const journeys = [
+ ['మా వీధిలో మూడు రోజులుగా నీళ్లు రావడం లేదు','municipal',['Kakinada, Andhra Pradesh','No water for three days','Near school','3 days']],
+ ['ఆదాయ ధృవీకరణ పత్రం కావాలి','income',['Kakinada, Andhra Pradesh','Scholarship','yes','no']],
+ ['వృద్ధాప్య పింఛను కావాలి','pension',['Kakinada, Andhra Pradesh','65','yes','no']],
+ ['భూమి రికార్డులు కావాలి','land',['Kakinada, Andhra Pradesh','Adangal','unknown','Personal records']],
+ ['నా ఓటర్ కార్డులో అడ్రస్ మార్చాలి','voter',['Kakinada, Andhra Pradesh','yes','Samalkot','yes']],
+ ['మా ఊరిలో రోడ్డు పనులకు ఎంత డబ్బు ఖర్చు చేశారో తెలుసుకోవాలి','rti',['Kakinada, Andhra Pradesh','Municipality','state','Copies of road work expenditure records','2025-26']]
+];
+for(const [initial,kind,answers] of journeys){
+ const s=V.makeCase();assert.equal(V.receive(s,initial).key,'svcField');assert.equal(s.kind,kind);
+ for(const [i,answer] of answers.entries()){assert.equal(V.receive(s,answer).key,i===answers.length-1?'confirm':'svcField');}
+ assert.equal(V.receive(s,'change').key,'svcEdit');assert.equal(V.receive(s,'1').key,'svcField');assert.equal(V.receive(s,answers[0]).key,'confirm');
+ for(const stage of ['prepare','review','done']) assert.equal(V.receive(s,'yes').key,stage);
+ const doc=V.grievance(s);for(const lang of ['en','te','hi'])assert.ok(doc[lang].length>100);
+ if(kind==='rti')assert.equal(V.serviceLinks(s).length,0);
+ if(kind==='pension')assert.match(V.serviceGuidance(s,'en'),/appear met/);
+ if(kind==='income')assert.match(doc.en,/Identity proof available: No/);
+ console.log('V3 workflow passed: '+kind);
+}
+assert.equal(V.classify('income certificate'),'income');assert.equal(V.classify('आय प्रमाणपत्र'),'income');assert.equal(V.classify('electricity bill too high'),'electricity');assert.equal(V.classify('widow pension'),null);
+const s3=V.makeCase();assert.equal(V.receive(s3,'electricity bill too high').key,'evidence');assert.equal(V.receive(s3,'last month 450 this month 1800').key,'place');
+const r=V.makeCase();V.receive(r,'RTI request');for(const a of ['Delhi','Ministry','central','Copies of records','2025'])V.receive(r,a);assert.equal(V.serviceLinks(r).length,2);
+const p3=V.makeCase();V.receive(p3,'old age pension');for(const a of ['Delhi','55','yes','no'])V.receive(p3,a);assert.match(V.serviceGuidance(p3,'en'),/not met/);assert.ok(!V.serviceLinks(p3).some(a=>a[2]==='ap'));
+const u=V.makeCase();assert.equal(V.receive(u,'passport renewal').key,'unsupported');
+console.log('All V3 engine and jurisdiction checks passed.');

@@ -1,8 +1,8 @@
-# Sahaya Vaani — India's Voice-First Civic Assistant (V2)
+# Sahaya Vaani — India's Voice-First Civic Assistant (V3)
 
 Build for Bharat | Public infrastructure and civic services.
 
-A static, key-free prototype for preparing electricity billing grievances through real microphone input and a guided conversation. It is not a government service and does not submit or resolve complaints. Other civic workflows are future scope.
+A static, key-free voice-first civic assistant with seven representative guided workflows across six categories. It prepares citizen documents and next-step guides; it is not a government service and does not file or resolve requests. Electricity billing is the most extensively tested workflow. Other services are curated examples, not complete national service coverage.
 
 ## Start the app
 
@@ -12,7 +12,23 @@ docker compose up --build
 
 Open http://localhost:3000 in Chrome. No `.env`, environment variables or developer API keys are required. Stop with `docker compose down`. Static hosting over HTTPS (e.g. GitHub Pages) also works. An internet connection and a compatible browser speech service may be required for voice.
 
-## Demo flow
+## Implemented civic services
+
+Speak naturally in Telugu, Hindi or English. The engine matches a supported service using phrases and asks service-specific questions. The cards on the home screen are examples, not mandatory menus. After the questions, say yes to confirm, yes to prepare and yes to accept the review. Say change (or no) to select a numbered field to correct in the additional workflows. Free-text facts are retained as spoken rather than falsely translated. English and Telugu/Hindi documents are generated from templates.
+
+| Category | Implemented example | Coverage and output |
+|---|---|---|
+| Infrastructure | High electricity bill | Existing bilingual complaint, known AP utilities |
+| Infrastructure | Municipal water, garbage, pothole or streetlight | Complaint draft; AP urban CDMA link when AP is specified |
+| Certificates | Income certificate | Readiness guide; AP Seva / revenue sources for AP |
+| Welfare | Old-age pension | Preliminary national 60+ and BPL screen; other criteria and state rules must be verified; NTR Bharosa link for AP |
+| Property / land | Land record request | Readiness guide; AP MeeBhoomi source for AP, no title change |
+| Identity / transport | Voter address update | ECI Form 8 guidance for registered voters; check Form 6 if unregistered |
+| Public rights | RTI request | Draft for existing records, no verified PIO assignment; central portal links only when user identifies a central authority |
+
+Try these requests: “మా వీధిలో నీళ్లు రావడం లేదు”, “ఆదాయ ధృవీకరణ పత్రం కావాలి”, “వృద్ధాప్య పింఛను కావాలి”, “భూమి రికార్డులు కావాలి”, “నా ఓటర్ కార్డులో అడ్రస్ మార్చాలి”, “మా ఊరిలో రోడ్డు పనులకు ఎంత డబ్బు ఖర్చు చేశారో తెలుసుకోవాలి”. Follow the prompts with fictional details. For locations outside Andhra Pradesh, no AP-specific portal link is supplied. For municipal services verify whether the locality is urban or rural before using CDMA. For RTI verify the listed central authority or state-specific procedure. Do not treat an old-age pension screen as a final eligibility decision. No exact fees, processing times or approval predictions are guessed. No official form prefill or live government status API is implemented.
+
+## Electricity demo flow
 
 1. Choose Telugu, Hindi or English. Tap Replay to hear the greeting. Tap the microphone and allow permission. Optionally enable auto-listen, which listens after each spoken reply and can be stopped at any time. It stops after speech errors, on navigation away and at the final action stage.
 2. Say that the electricity bill is unusually high, or select **Try sample bill** for a fictional case (Kakinada / APEPDCL). Use fictional or redacted data in public demos.
@@ -41,6 +57,20 @@ Use **Show bill photo** and choose an image, then **Read photo**. Tesseract.js 5
 - APEPDCL status: https://www.apeasternpower.com/customersComplaintStatus
 - APSPDCL official home: https://www.apspdcl.in/
 
+## Additional official sources (reviewed 29 November 2026)
+
+- AP CDMA municipal grievances: https://cdma.ap.gov.in/services/grievances/
+- AP Seva: https://apseva.ap.gov.in/ and AP district revenue services: https://guntur.ap.gov.in/service/revenue-services/
+- National scheme discovery: https://www.myscheme.gov.in/search/ministry/Ministry%20Of%20Rural%20Development ; 2026 NSAP continuation and scheme renaming: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2323266&lang=1&reg=3
+- AP NTR Bharosa: https://sspensions.ap.gov.in/SSP/Home/About
+- AP land records: https://tirupati.ap.gov.in/service/land-records/ and https://meebhoomi.ap.gov.in/
+- ECI Form 8 guidance: https://www.eci.gov.in/faq/en/how-to-register/
+- Central RTI portal scope: https://rtionline.gov.in/faq.php
+
+Sources are curated references, not integrated APIs; availability and procedures may change. Confirm current rules locally. OCR is still limited to electricity bills.
+
 ## Automated tests
 
 Run `node test-engine.js` (Node.js required for tests only). Test parsing, state transitions, utility aliases, corrected amounts, OCR candidate parsing and optional details. A GitHub Actions workflow can run these checks plus Docker Compose startup and HTTP smoke tests. Neither text tests nor mocked browser tests establish real speech/OCR accuracy. Test the live app separately on a supported device.
+
+V3 adds automated logic tests for the six added workflows, field corrections, official-link jurisdiction gating, pension screening and the existing electricity path. All seven paths also passed a Chromium mobile-viewport test using assisted text input, document downloads and print layout checks. This does not verify actual microphone accuracy, OCR or Docker startup.
