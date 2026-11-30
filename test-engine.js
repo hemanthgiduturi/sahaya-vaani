@@ -69,18 +69,18 @@ console.log('V2 regression checks passed.');
 // V3: retain the electricity engine and exercise all additional workflows.
 const V = require('./services.js');
 const journeys = [
- ['మా వీధిలో మూడు రోజులుగా నీళ్లు రావడం లేదు','municipal',['Kakinada, Andhra Pradesh','No water for three days','Near school','3 days']],
+ ['మా వీధిలో మూడు రోజులుగా నీళ్లు రావడం లేదు','municipal',['Kakinada, Andhra Pradesh','Near school','10 houses']],
  ['ఆదాయ ధృవీకరణ పత్రం కావాలి','income',['Kakinada, Andhra Pradesh','Scholarship','yes','no']],
  ['వృద్ధాప్య పింఛను కావాలి','pension',['Kakinada, Andhra Pradesh','65','yes','no']],
  ['భూమి రికార్డులు కావాలి','land',['Kakinada, Andhra Pradesh','Adangal','unknown','Personal records']],
- ['నా ఓటర్ కార్డులో అడ్రస్ మార్చాలి','voter',['Kakinada, Andhra Pradesh','yes','Samalkot','yes']],
- ['మా ఊరిలో రోడ్డు పనులకు ఎంత డబ్బు ఖర్చు చేశారో తెలుసుకోవాలి','rti',['Kakinada, Andhra Pradesh','Municipality','state','Copies of road work expenditure records','2025-26']]
+ ['నా ఓటర్ కార్డులో అడ్రస్ మార్చాలి','voter',['Kakinada, Andhra Pradesh','yes','yes']],
+ ['మా ఊరిలో రోడ్డు పనులకు ఎంత డబ్బు ఖర్చు చేశారో తెలుసుకోవాలి','rti',['Kakinada, Andhra Pradesh','Municipality','2025-26']]
 ];
 for(const [initial,kind,answers] of journeys){
  const s=V.makeCase();assert.equal(V.receive(s,initial).key,'svcField');assert.equal(s.kind,kind);
  for(const [i,answer] of answers.entries()){assert.equal(V.receive(s,answer).key,i===answers.length-1?'confirm':'svcField');}
  assert.equal(V.receive(s,'change').key,'svcEdit');assert.equal(V.receive(s,'1').key,'svcField');assert.equal(V.receive(s,answers[0]).key,'confirm');
- for(const stage of ['prepare','review','done']) assert.equal(V.receive(s,'yes').key,stage);
+ for(const stage of ['done']) assert.equal(V.receive(s,'yes').key,stage);
  const doc=V.grievance(s);for(const lang of ['en','te','hi'])assert.ok(doc[lang].length>100);
  if(kind==='rti')assert.equal(V.serviceLinks(s).length,0);
  if(kind==='pension')assert.match(V.serviceGuidance(s,'en'),/appear met/);
@@ -93,3 +93,32 @@ const r=V.makeCase();V.receive(r,'RTI request');for(const a of ['Delhi','Ministr
 const p3=V.makeCase();V.receive(p3,'old age pension');for(const a of ['Delhi','55','yes','no'])V.receive(p3,a);assert.match(V.serviceGuidance(p3,'en'),/not met/);assert.ok(!V.serviceLinks(p3).some(a=>a[2]==='ap'));
 const u=V.makeCase();assert.equal(V.receive(u,'passport renewal').key,'unsupported');
 console.log('All V3 engine and jurisdiction checks passed.');
+
+// V3.1 conversation tests: factual fields remain unchanged; language is separate.
+for(const [initial,kind,answers] of journeys){
+ const s=V.makeCase(); V.receive(s,initial); const before=JSON.stringify(s);
+ for(const l of ['en','te','hi']) assert.ok(V.conversational(s,'svcField',l,'',{beforeStage:'home'}).length>30);
+ assert.equal(JSON.stringify(s),before);
+ for(const a of answers) V.receive(s,a);
+ for(const l of ['en','te','hi']) assert.ok(V.conversational(s,'confirm',l,V.summary(s,l)).includes(V.summary(s,l)));
+}
+const cv=V.makeCase(); V.receive(cv,'electricity bill too high'); V.receive(cv,'last month 450 this month 1800');
+assert.match(V.conversational(cv,'place','te','',{amountsChanged:true}),/1350 రూపాయలు ఎక్కువ/);
+V.receive(cv,'Kakinada Andhra Pradesh'); V.receive(cv,'APEPDCL'); V.receive(cv,'usage unchanged'); V.receive(cv,'1800 కాదు 1850');
+assert.match(V.conversational(cv,'confirm','en',V.summary(cv,'en'),{amountsChanged:true}),/1850/);
+assert.match(V.conversational(cv,'confirm','en',V.summary(cv,'en'),{amountsChanged:true}),/updated/);
+assert.equal(V.preferredVoice([{lang:'en-US',name:'Natural'},{lang:'te-IN',name:'Regular'},{lang:'te-IN',name:'Neural'}],'te-IN').name,'Neural');
+assert.equal(V.preferredVoice([{lang:'en-US',name:'Natural'}],'te-IN'),undefined);
+console.log('V3.1 contextual dialogue and voice selection checks passed.');
+
+// V3.2 adaptive scenarios based on citizen dialogues.
+const water=V.makeCase();V.receive(water,'మా వీధిలో మూడు రోజులుగా నీళ్లు రావడం లేదండి');
+assert.equal(water.answers.issue,'waterUnavailable');
+// Plain and polite forms of interruption are tested separately below.
+const w=V.makeCase();assert.equal(V.receive(w,'మా వీధిలో మూడు రోజులుగా నీళ్లు రావడం లేదు అండి').key,'svcField');assert.equal(w.answers.issue,'waterUnavailable');assert.match(w.answers.duration,/మూడు రోజులు/);
+V.receive(w,'పీదపాడు, కాకినాడ జిల్లా, ఆంధ్రప్రదేశ్');V.receive(w,'ప్రధాన వీధి');assert.equal(V.receive(w,'పది ఇళ్లు').key,'confirm');assert.equal(w.answers.affected,'10');assert.equal(V.receive(w,'పది కాదు, పన్నెండు ఇళ్లు').corrected,true);assert.equal(w.answers.affected,'12');assert.equal(V.receive(w,'అవును, చేయండి').key,'done');assert.match(V.grievance(w).en,/Affected households \(reported\): 12/);
+assert.equal(V.receive(w,'నా ఓటరు కార్డులో అడ్రస్ మార్చాలి').key,'switch');assert.equal(w.kind,'municipal');assert.equal(V.receive(w,'కాదండి').key,'done');assert.equal(w.kind,'municipal');assert.equal(V.receive(w,'నా ఓటరు కార్డులో అడ్రస్ మార్చాలి').key,'switch');assert.equal(V.receive(w,'అవునండి').key,'svcField');assert.equal(w.kind,'voter');assert.equal(w.answers.affected,undefined);
+const ps=V.makeCase();assert.equal(V.receive(ps,'మా అమ్మకి రెండు నెలలుగా పింఛను రావడం లేదు అండి').key,'svcField');assert.equal(ps.kind,'pensionStopped');assert.match(ps.answers.duration,/రెండు నెలలు/);for(const x of ['Rajahmundry, Andhra Pradesh','Old-age pension','67 ఏళ్లు','తెలియదండి'])V.receive(ps,x);assert.equal(ps.stage,'confirm');assert.equal(V.receive(ps,'అవునండి').key,'done');assert.match(V.grievance(ps).en,/restore the pension if eligibility continues/);assert.doesNotMatch(V.grievance(ps).en,/BPL/);
+const inc=V.makeCase();V.receive(inc,'మా కూతురి స్కాలర్షిప్ కోసం ఆదాయ ధృవీకరణ పత్రం కావాలి');assert.match(inc.answers.purpose,/స్కాలర్షిప్/);V.receive(inc,'ఆంధ్రప్రదేశ్ కాకినాడ');assert.equal(V.services.income.fields[inc.cursor].id,'proof');V.receive(inc,'అవునండి');V.receive(inc,'లేదండి');assert.equal(inc.stage,'confirm');V.receive(inc,'అవునండి');assert.match(V.grievance(inc).en,/Kakinada, Andhra Pradesh/);
+const land=V.makeCase();V.receive(land,'మా భూమికి అడంగల్ కావాలి');assert.equal(land.answers.record,'Adangal');V.receive(land,'Tadepalligudem, Andhra Pradesh');assert.equal(V.services.land.fields[land.cursor].id,'survey');
+console.log('V3.2 adaptive extraction, correction, switching and pension interruption checks passed.');

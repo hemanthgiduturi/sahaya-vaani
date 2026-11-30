@@ -2,7 +2,7 @@
 
 Build for Bharat | Public infrastructure and civic services.
 
-A static, key-free voice-first civic assistant with seven representative guided workflows across six categories. It prepares citizen documents and next-step guides; it is not a government service and does not file or resolve requests. Electricity billing is the most extensively tested workflow. Other services are curated examples, not complete national service coverage.
+A static, key-free voice-first civic assistant with eight representative guided workflows across six categories. It prepares citizen documents and next-step guides; it is not a government service and does not file or resolve requests. Electricity billing is the most extensively tested workflow. Other services are curated examples, not complete national service coverage.
 
 ## Start the app
 
@@ -74,3 +74,17 @@ Sources are curated references, not integrated APIs; availability and procedures
 Run `node test-engine.js` (Node.js required for tests only). Test parsing, state transitions, utility aliases, corrected amounts, OCR candidate parsing and optional details. A GitHub Actions workflow can run these checks plus Docker Compose startup and HTTP smoke tests. Neither text tests nor mocked browser tests establish real speech/OCR accuracy. Test the live app separately on a supported device.
 
 V3 adds automated logic tests for the six added workflows, field corrections, official-link jurisdiction gating, pension screening and the existing electricity path. All seven paths also passed a Chromium mobile-viewport test using assisted text input, document downloads and print layout checks. This does not verify actual microphone accuracy, OCR or Docker startup.
+
+## V3.1 conversational refinement (historical)
+
+All seven existing workflows retain their state machines, documents and service references. The spoken prompts now use everyday Telugu, Hindi and English, with service-specific openings, targeted clarification, contextual bill readback and a more natural speaking pace. The app prefers matching browser voices advertised as natural or neural, where available. This is still rule-based dialogue and browser text-to-speech, not a generative speech-to-speech model or guaranteed expressive voice. Voice quality depends on the browser and installed voices. No new API keys or dependencies are required.
+
+Run `node test-engine.js` for engine and conversational regression checks. Real microphone and speech playback need device verification.
+
+## V3.2 — Speak like a neighbour. Understand like an intelligent assistant. Document like a professional.
+
+The final Round 2 candidate adds conservative intent/field extraction from initial utterances, natural polite yes/no answers, affected-household corrections, confirmed switching to a new case, shorter confirmation for the non-electricity flows, and a distinct interrupted-pension request workflow. It retains the original new-pension screening and electricity complaint flow. Voter relocation collects the new locality once. Known place names are normalized in English documents; other free text is preserved, not silently translated. The assistant does not infer the reason a pension stopped, submit an application, or promise approval.
+
+The implementation is rule-based and handles selected phrasing rather than unrestricted natural language. It is not an LLM or Instinct-style neural speech engine. Voice quality and network availability depend on the browser. The full six master dialogues are target designs, not all implemented verbatim; income amount reasoning, complete form-filling guidance, live status lookup and advanced speech synthesis are future work.
+
+Run `node test-engine.js` for regression checks. To verify Docker, run `docker compose up --build` and open http://localhost:3000. The optional GitHub Actions workflow checks Docker startup and assets on GitHub-hosted runners without secrets. Actual phone microphone playback and Docker must be verified separately.
