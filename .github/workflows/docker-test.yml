@@ -1,0 +1,41 @@
+name: Sahaya Vaani - Docker and logic checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test conversation engine
+        run: |
+          node --check app.js
+          node --check engine.js
+          node --check services.js
+          node test-engine.js
+      - name: Start Docker without keys or env file
+        run: |
+          test ! -f .env
+          docker compose up -d --build
+      - name: Check the actual app and assets
+        run: |
+          curl --retry 15 --retry-connrefused --retry-delay 2 -fsS http://localhost:3000/ -o /tmp/sahaya.html
+          grep -q 'Sahaya Vaani' /tmp/sahaya.html
+          grep -q 'id="mic"' /tmp/sahaya.html
+          for asset in app.js engine.js services.js styles.css; do
+            curl -fsS "http://localhost:3000/$asset" -o "/tmp/$asset"
+            test -s "/tmp/$asset"
+          done
+      - name: Show Docker logs
+        if: always()
+        run: docker compose logs
+      - name: Stop containers
+        if: always()
+        run: docker compose down
