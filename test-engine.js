@@ -138,3 +138,32 @@ console.log('V3.2.1 mid-case switch and pension interruption checks passed.');
 
 const statusCase=V.makeCase(); assert.equal(V.receive(statusCase,'I want to check pension status').key,'pensionStatus'); assert.equal(statusCase.stage,'home'); assert.match(V.conversational(statusCase,'pensionStatus','en'),/cannot check live/);
 console.log('V3.2.1 pension status guard passed.');
+
+// V3.2.2: exact Android transcript and recovery paths.
+const speech=V.makeCase();
+V.receive(speech,'మా వీధిలో మూడు రోజులుగా నీళ్లు రావడం లేదు చాలా ఇబ్బందిగా ఉంది');
+V.receive(speech,'కాకినాడ ఆంధ్ర ప్రదేశ్');V.receive(speech,'నాలుగో వీధి ప్రతాప్ నగర్');
+assert.equal(V.receive(speech,'మా వీధిలో 10 ఏళ్లకు నీళ్లు రావడం లేదు').key,'houseClarify');
+assert.equal(speech.answers.affected,undefined);
+assert.equal(V.receive(speech,'10 కాదు 12 ఇల్లు').corrected,true);
+assert.equal(speech.answers.affected,'12');
+assert.equal(V.receive(speech,'కాదు').key,'svcEdit');
+assert.equal(V.receive(speech,'ఐదు').key,'svcField');
+assert.equal(V.receive(speech,'10 ఇల్లు').key,'confirm');
+assert.equal(speech.answers.affected,'10');
+assert.equal(V.receive(speech,'10 కాదు 12 ఇల్లు').corrected,true);
+assert.equal(speech.answers.affected,'12');
+assert.equal(V.receive(speech,'కాదు').key,'svcEdit');
+assert.equal(V.receive(speech,'ఐదు ఇబ్బంది పడుతున్న ఇల్లు').key,'svcField');
+assert.equal(V.receive(speech,'పన్నెండు').key,'confirm');
+assert.equal(speech.answers.affected,'12');
+assert.equal(V.receive(speech,'అవునండి').key,'done');
+assert.match(V.grievance(speech).en,/Affected households \(reported\): 12/);
+assert.equal(V.receive(speech,'కాదు').key,'svcEdit');
+assert.equal(V.receive(speech,'ఇంకో సమస్య కూడా ఉంది').key,'switch');
+assert.equal(V.receive(speech,'కాదు').key,'svcEdit');
+assert.equal(speech.answers.affected,'12');
+assert.equal(V.receive(speech,'ఇంకో సమస్య కూడా ఉంది').key,'switch');
+assert.equal(V.receive(speech,'అవునండి').key,'welcome');
+assert.equal(speech.stage,'home');
+console.log('V3.2.2 exact Android speech transcript and correction recovery passed.');

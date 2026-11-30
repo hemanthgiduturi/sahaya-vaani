@@ -29,8 +29,8 @@ function value(f,raw){const n=norm(raw);if(f.type==='yesno')return yes(n)?'yes':
 function step(s){const fs=services[s.kind].fields;while(s.cursor<fs.length&&!s.editing&&Object.hasOwn(s.answers,fs[s.cursor].id))s.cursor++;const f=fs[s.cursor];return f?{key:'svcField'}:(s.stage='confirm',{key:'confirm'});}
 function receive(s,raw){const n=norm(raw);if(!n)return {key:'retry',failed:true};if(s.stage==='home'&&!s.kind){if(pensionStatusOnly(n))return {key:'pensionStatus',failed:true};const k=classify(raw);if(k==='electricity')return base.receive(s,raw);if(k==='pensionClarify') {s.stage='pensionClarify';s.initial=raw;return {key:'pensionClarify'};}if(!k)return {key:'unsupported',failed:true};if(k==='voter'&&!/address|residence|shift|చిరునామా|అడ్రస్|पता|निवास/iu.test(n)){s.stage='voterClarify';return {key:'voterClarify'};}s.kind=k;s.initial=raw.slice(0,500);s.answers={};seed(s,raw);s.cursor=0;s.stage='svcField';return step(s);}if(s.stage==='pensionClarify'){if(no(n)) {s.stage='home';return {key:'unsupported',failed:true};}if(!yes(n))return {key:'pensionClarify',failed:true};s.stage='home';return receive(s,'old age pension '+s.initial);}if(s.stage==='voterClarify'){if(no(n)){s.stage='home';return {key:'unsupported',failed:true};}if(!yes(n))return {key:'voterClarify',failed:true};s.stage='home';return receive(s,'voter address update');}if(!s.kind)return base.receive(s,raw);
  const fs=services[s.kind].fields;
- if(s.stage==='svcField'){const f=fs[s.cursor],v=value(f,raw);if(v===null)return {key:'svcField',failed:true};s.answers[f.id]=(s.kind==='pensionStopped'&&f.id==='notice'&&no(n))?'unknown':v;if(s.kind==='municipal'&&f.id==='affected'){const ns=localNumbers(raw);if(ns.length===1&&/ఇళ్లు|ఇళ్ళు|ఇళ్ల|house|home|घर/iu.test(raw))s.answers.affected=String(ns[0]);}if(s.kind==='rti'&&f.id==='authority'&&/gram panchayat|village panchayat|municipality|గ్రామ\s*పంచాయతీ|పంచాయతీ|नगरपालिका|ग्राम पंचायत/iu.test(v))s.answers.level='state';else if(s.kind==='rti'&&f.id==='authority'&&s.editing)s.answers.level='unknown';if(s.editing){s.editing=false;s.stage='confirm';return {key:'confirm'};}s.cursor++;return step(s);}
- if(s.stage==='svcEdit'){const a=C.amounts(n);if(a.length!==1||!Number.isInteger(a[0])||a[0]<1||a[0]>fs.length)return {key:'svcEdit',failed:true};s.cursor=a[0]-1;s.editing=true;s.stage='svcField';return step(s);}
+ if(s.stage==='svcField'){const f=fs[s.cursor],v=value(f,raw);if(v===null)return {key:'svcField',failed:true};s.answers[f.id]=(s.kind==='pensionStopped'&&f.id==='notice'&&no(n))?'unknown':v;if(s.kind==='municipal'&&f.id==='affected'){const ns=localNumbers(raw);if(ns.length===1&&(/ఇల్లు|ఇళ్ళు|ఇళ్లు|ఇళ్ల|ఇల్ల|house|home|घर/iu.test(raw)||/^\d+$/u.test(n)||Object.hasOwn(numberWords,n)))s.answers.affected=String(ns[0]);}if(s.kind==='rti'&&f.id==='authority'&&/gram panchayat|village panchayat|municipality|గ్రామ\s*పంచాయతీ|పంచాయతీ|नगरपालिका|ग्राम पंचायत/iu.test(v))s.answers.level='state';else if(s.kind==='rti'&&f.id==='authority'&&s.editing)s.answers.level='unknown';if(s.editing){s.editing=false;s.stage='confirm';return {key:'confirm'};}s.cursor++;return step(s);}
+ if(s.stage==='svcEdit'){const a=localNumbers(n);if(a.length!==1||!Number.isInteger(a[0])||a[0]<1||a[0]>fs.length)return {key:'svcEdit',failed:true};s.cursor=a[0]-1;s.editing=true;s.stage='svcField';return step(s);}
  if(['confirm','prepare','review','done'].includes(s.stage)){if(yes(n)){s.stage=s.stage==='confirm'?'done':s.stage==='prepare'?'review':'done';return {key:s.stage};}if(no(n)||/change|correct|edit|మార్చ|సరిచే|सुधार|बदल/iu.test(n)){s.stage='svcEdit';return {key:'svcEdit'};}return {key:s.stage,failed:true};}return {key:'retry',failed:true};}
 function display(v,l){return labels[v]?.[l]??v??'—';}
 function summary(s,l){if(!s.kind)return base.summary(s,l);return services[s.kind].fields.map(f=>f.label[l]+': '+display(s.answers[f.id],l)).join('. ')+'.';}
@@ -103,7 +103,7 @@ openings.pensionStopped=tri('I understand. Let us find out what to do about the 
 services.voter.fields=services.voter.fields.filter(f=>f.id!=='newplace');services.voter.fields[0]=field('place',tri('New locality and state','కొత్త ప్రాంతం, రాష్ట్రం','नया क्षेत्र और राज्य'),tri('Where have you moved? Tell me the new town, district and state, without a full address.','ఇప్పుడు ఏ ఊరిలో ఉంటున్నారు? జిల్లా, రాష్ట్రం చెప్పండి. పూర్తి చిరునామా వద్దు.','अब किस शहर में हैं? जिला और राज्य बताएं; पूरा पता नहीं।'));
 services.municipal.fields.push(field('affected',tri('Affected households (reported)','ఇబ్బంది పడుతున్న ఇళ్లు','प्रभावित घर'),tri('Is it just your home or several homes? How many, if you know?','మీ ఇంటికే సమస్యా, లేక వీధిలో మరికొన్ని ఇళ్లకా? ఎన్ని ఇళ్లో తెలిస్తే చెప్పండి.','सिर्फ आपके घर में समस्या है या कई घरों में? कितने, यदि पता हो?')));
 const numberWords={ఒక:1,ఒక్క:1,రెండు:2,మూడు:3,నాలుగు:4,ఐదు:5,ఆరు:6,ఏడు:7,ఎనిమిది:8,తొమ్మిది:9,పది:10,పదకొండు:11,పన్నెండు:12,పదమూడు:13,పద్నాలుగు:14,పదిహేను:15,ఇరవై:20};
-const localNumbers=x=>[...norm(x).matchAll(new RegExp(Object.keys(numberWords).sort((a,b)=>b.length-a.length).join('|')+'|[0-9]+','gu'))].map(m=>numberWords[m[0]]??Number(m[0]));
+const localNumbers=x=>{const n=norm(x);const local=[...n.matchAll(new RegExp(Object.keys(numberWords).sort((a,b)=>b.length-a.length).join('|')+'|[0-9]+','gu'))].map(m=>numberWords[m[0]]??Number(m[0]));return local.length?local:C.amounts(n);};
 function durationOf(raw){const m=norm(raw).match(/(?:\d+|ఒక|రెండు|మూడు|నాలుగు|ఐదు|ఆరు|ఏడు|ఎనిమిది|తొమ్మిది|పది|one|two|three|four|five|six|दो|तीन|चार)\s*(?:రోజులుగా|రోజులు|రోజు|నెలలుగా|నెలలు|నెల|వారాలుగా|వారం|days?|months?|weeks?|दिन|महीने|हफ्ते)/iu);return m?.[0];}
 function seed(s,raw){const n=norm(raw),a=s.answers,k=s.kind;
  if(k==='municipal'){
@@ -119,13 +119,28 @@ const originalReceive=C.receive, originalConversation=conversational;
 function strongIntent(raw){const n=norm(raw);return /కావాల|మార్చాల|రావడం లేదు|రావడం లేదండి|రావట్లేదు|ఆగిపోయి|ఎక్కువ.*వచ్చ|తెలుసుకోవాల|need|want|apply|stopped|not receiving|too high|change.*address|चाहिए|बदलना|नहीं मिल/iu.test(n)?classify(raw):null;}
 function currentKind(s){return s.kind||((s.stage!=='home'&&!['pensionClarify','voterClarify'].includes(s.stage))?'electricity':null);}
 function adaptiveReceive(s,raw){const n=norm(raw);if(s.pendingSwitch){if(yes(n)){const request=s.pendingSwitch;Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,C.makeCase());return request==='__reset__'?{key:'welcome',switched:true}:{...originalReceive(s,request),switched:true};}if(no(n)){delete s.pendingSwitch;return {key:s.stage};}return {key:'switch',failed:true};}
- const reset=/^(new case|start a new case|కొత్త సమస్య|కొత్త సమస్య చెప్పాలి|కొత్త కేసు|नया केस)[.!। ]*$/iu.test(n);
+ const reset=/^(new case|start a new case|కొత్త సమస్య|కొత్త సమస్య చెప్పాలి|కొత్త కేసు|ఇంకో సమస్య(?: కూడా)? ఉంది(?: అండి)?|మరో సమస్య(?: కూడా)? ఉంది(?: అండి)?|another problem|i have another problem|नया केस)[.!। ]*$/iu.test(n);
  if(reset){if(s.stage==='home')return {key:'welcome'};s.pendingSwitch='__reset__';return {key:'switch'};}
  const next=strongIntent(raw),current=currentKind(s);if(current&&next&&next!==current&&next!=='pensionClarify'){s.pendingSwitch=raw;return {key:'switch'};}
- if(s.kind==='municipal'&&['confirm','done'].includes(s.stage)&&/కాదు|not|नहीं/iu.test(n)){const ns=localNumbers(n);if(ns.length===2&&String(ns[0])===String(s.answers.affected)&&/ఇళ్లు|ఇళ్ళు|ఇళ్ల|house|home|घर/iu.test(n)){s.answers.affected=String(ns[1]);s.stage='confirm';return {key:'confirm',corrected:true};}}
+ if(s.kind==='municipal'){
+ const house=/ఇల్లు|ఇళ్ళు|ఇళ్లు|ఇళ్ల|ఇల్ల|house|home|घर/iu;
+ const atAffected=s.stage==='svcField'&&services[s.kind].fields[s.cursor]?.id==='affected';
+ const correction=/కాదు|\bnot\b|नहीं/iu.test(n)&&house.test(n);
+ const ns=localNumbers(n);
+ if((atAffected||['confirm','done','svcEdit'].includes(s.stage))&&correction&&ns.length===2&&ns[1]>0){
+   const old=localNumbers(s.answers.affected||'');
+   if(atAffected||old.length===1&&old[0]===ns[0]){s.answers.affected=String(ns[1]);s.editing=false;s.stage='confirm';return {key:'confirm',corrected:true};}
+ }
+ // In this specific field, years may be an ASR substitution for houses. Ask rather than guessing.
+ if(atAffected&&ns.length===1&&/ఏళ్లకు|ఏళ్ళకు|ఏళ్లకి|ఏళ్ళకి/u.test(n)&&!house.test(n))return {key:'houseClarify'};
+ if(s.stage==='svcEdit'&&house.test(n)&&!correction&&(ns.length===0||ns.length===1&&ns[0]===5)){
+   s.cursor=services.municipal.fields.findIndex(f=>f.id==='affected');s.editing=true;s.stage='svcField';return {key:'svcField'};
+ }
+ }
  return originalReceive(s,raw);
 }
 function adaptiveConversation(s,key,l,extra='',ctx={}){
+ if(key==='houseClarify')return tri('I may have misheard that. How many households are affected? Just say the number of homes.','క్షమించండి, సరిగ్గా వినలేకపోయాను. ఎన్ని ఇళ్లకు నీళ్లు రావడం లేదు? ఇళ్ల సంఖ్య మాత్రమే చెప్పండి.','शायद ठीक से सुन नहीं पाया। कितने घर प्रभावित हैं? सिर्फ घरों की संख्या बताएं।')[l];
  if(key==='switch')return tri('That sounds like a different civic request. Shall I start a new case? The current case will be cleared if you say yes.','అది మరో సమస్యలా ఉందండి. కొత్త కేసు మొదలుపెట్టనా? అవునంటే ఇప్పటి వివరాలు తొలగిపోతాయి.','यह अलग समस्या लगती है। नया केस शुरू करूँ? हाँ कहने पर मौजूदा विवरण हट जाएंगे।')[l];
  if(key==='confirm'&&s.kind)return [ctx.corrected?tri('I have corrected that.','సరేనండి, సరిచేశాను.','ठीक है, सुधार दिया।')[l]:'',extra,tri('Is that right? Say yes to prepare the document, or tell me what to change.','సరిగ్గా చెప్పానా? ఈ వివరాలతో పత్రం సిద్ధం చేయాలంటే అవుననండి. ఏమైనా తప్పుంటే సరిచెప్పండి.','क्या यह सही है? दस्तावेज़ तैयार करने के लिए हाँ कहें, या सुधार बताएं।')[l]].filter(Boolean).join(' ');
  return originalConversation(s,key,l,extra,ctx);

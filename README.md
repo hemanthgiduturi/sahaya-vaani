@@ -1,4 +1,4 @@
-# Sahaya Vaani — India's Voice-First Civic Assistant (V3.2.1)
+# Sahaya Vaani — India's Voice-First Civic Assistant (V3.2.2)
 
 Build for Bharat | Public infrastructure and civic services.
 
@@ -93,3 +93,6 @@ Run `node test-engine.js` for regression checks. To verify Docker, run `docker c
 
 Confirmed switching also works during field collection, not only at review or completion. Cancelling a switch retains the case and resumes the pending field. Changing display language during a pending switch preserves the confirmation prompt. An English phrase such as “my pension has not been paid” routes to interruption assistance; a negative response to whether an official explained the reason is treated as unknown, not as a diagnosis. No new dependencies or keys.
  A status-only pension enquiry explicitly discloses that live status lookup is unavailable, rather than initiating a new-pension screen.
+
+## V3.2.2 — spoken correction hotfix
+Handles Telugu spoken field numbers, singular household wording, mixed-digit corrections, and generic new-case requests. Asks for clarification when a household count is transcribed as years. Browser speech recognition itself is unchanged.
