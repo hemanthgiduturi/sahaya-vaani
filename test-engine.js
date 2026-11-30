@@ -122,3 +122,19 @@ const ps=V.makeCase();assert.equal(V.receive(ps,'మా అమ్మకి ర�
 const inc=V.makeCase();V.receive(inc,'మా కూతురి స్కాలర్షిప్ కోసం ఆదాయ ధృవీకరణ పత్రం కావాలి');assert.match(inc.answers.purpose,/స్కాలర్షిప్/);V.receive(inc,'ఆంధ్రప్రదేశ్ కాకినాడ');assert.equal(V.services.income.fields[inc.cursor].id,'proof');V.receive(inc,'అవునండి');V.receive(inc,'లేదండి');assert.equal(inc.stage,'confirm');V.receive(inc,'అవునండి');assert.match(V.grievance(inc).en,/Kakinada, Andhra Pradesh/);
 const land=V.makeCase();V.receive(land,'మా భూమికి అడంగల్ కావాలి');assert.equal(land.answers.record,'Adangal');V.receive(land,'Tadepalligudem, Andhra Pradesh');assert.equal(V.services.land.fields[land.cursor].id,'survey');
 console.log('V3.2 adaptive extraction, correction, switching and pension interruption checks passed.');
+
+// V3.2.1: protect an in-progress case from unrelated new requests.
+const mid=V.makeCase(); V.receive(mid,'మా వీధిలో మూడు రోజులుగా నీళ్లు రావడం లేదండి'); V.receive(mid,'పీదపాడు కాకినాడ జిల్లా');
+const beforeSwitch=JSON.stringify(mid.answers); const cursorBefore=mid.cursor;
+assert.equal(V.receive(mid,'నా ఓటరు కార్డులో అడ్రస్ మార్చాలి').key,'switch');
+assert.equal(JSON.stringify(mid.answers),beforeSwitch); assert.equal(mid.cursor,cursorBefore);
+assert.equal(V.receive(mid,'కాదండి').key,'svcField'); assert.equal(JSON.stringify(mid.answers),beforeSwitch);
+assert.equal(V.receive(mid,'నా ఓటరు కార్డులో అడ్రస్ మార్చాలి').key,'switch');
+assert.equal(V.receive(mid,'అవునండి').key,'svcField'); assert.equal(mid.kind,'voter'); assert.equal(mid.answers.landmark,undefined);
+const unpaid=V.makeCase(); assert.equal(V.receive(unpaid,'My pension has not been paid').key,'svcField'); assert.equal(unpaid.kind,'pensionStopped');
+for(const x of ['Rajahmundry, Andhra Pradesh','Old-age pension','two months','67','no']) V.receive(unpaid,x);
+assert.equal(unpaid.stage,'confirm'); assert.equal(unpaid.answers.notice,'unknown');
+console.log('V3.2.1 mid-case switch and pension interruption checks passed.');
+
+const statusCase=V.makeCase(); assert.equal(V.receive(statusCase,'I want to check pension status').key,'pensionStatus'); assert.equal(statusCase.stage,'home'); assert.match(V.conversational(statusCase,'pensionStatus','en'),/cannot check live/);
+console.log('V3.2.1 pension status guard passed.');

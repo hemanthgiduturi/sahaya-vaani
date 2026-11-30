@@ -1,4 +1,4 @@
-# Sahaya Vaani — India's Voice-First Civic Assistant (V3)
+# Sahaya Vaani — India's Voice-First Civic Assistant (V3.2.1)
 
 Build for Bharat | Public infrastructure and civic services.
 
@@ -88,3 +88,8 @@ The final Round 2 candidate adds conservative intent/field extraction from initi
 The implementation is rule-based and handles selected phrasing rather than unrestricted natural language. It is not an LLM or Instinct-style neural speech engine. Voice quality and network availability depend on the browser. The full six master dialogues are target designs, not all implemented verbatim; income amount reasoning, complete form-filling guidance, live status lookup and advanced speech synthesis are future work.
 
 Run `node test-engine.js` for regression checks. To verify Docker, run `docker compose up --build` and open http://localhost:3000. The optional GitHub Actions workflow checks Docker startup and assets on GitHub-hosted runners without secrets. Actual phone microphone playback and Docker must be verified separately.
+
+## V3.2.1 — reliability patch
+
+Confirmed switching also works during field collection, not only at review or completion. Cancelling a switch retains the case and resumes the pending field. Changing display language during a pending switch preserves the confirmation prompt. An English phrase such as “my pension has not been paid” routes to interruption assistance; a negative response to whether an official explained the reason is treated as unknown, not as a diagnosis. No new dependencies or keys.
+ A status-only pension enquiry explicitly discloses that live status lookup is unavailable, rather than initiating a new-pension screen.
